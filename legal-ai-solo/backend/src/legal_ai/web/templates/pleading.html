@@ -33,7 +33,11 @@
     </div>
     <div class="card details-card" id="docs">
       <h2 class="details-title">Документи по делото</h2>
-      {% if spec.main %}<p class="muted small">Нужен е документ „{{ spec.main }}“ – по него се пише.</p>{% endif %}
+      {% if spec.main %}{% set found = docs|selectattr('kind', 'equalto', spec.main)|list %}{% set unread = docs|rejectattr('kind')|list %}
+        {% if found %}<p class="muted small">Основен документ: „{{ spec.main }}“ – {{ found[-1].filename }}.</p>
+        {% elif unread %}<p class="muted small">Нужен е документ „{{ spec.main }}“. Сканираните файлове се разпознават при писането – ако сред тях няма {{ spec.main }}, писането ще спре без разход.</p>
+        {% else %}<div class="notice bad">Липсва „{{ spec.main }}“ – качете я/го тук, преди да натиснете „Напиши с AI“. По нея/него се пише отговорът.</div>{% endif %}
+      {% endif %}
       {% if request.query_params.get('doc_error') %}<div class="notice bad">{{ request.query_params.get('doc_error') }}</div>{% endif %}
       {% if docs %}
       <table class="doc-table folder-table">

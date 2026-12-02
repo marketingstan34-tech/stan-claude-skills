@@ -3,8 +3,10 @@
 {% from "parts.html" import report_card, calendar_card, events_card with context %}
 {% block title %}Нов случай · Legal AI Solo{% endblock %}
 {% block page_title %}Нов случай{% endblock %}
-{% block page_hint %}Най-лесно: качете въззивното решение като файл – съдът, делото и годината се разпознават сами – и добавете в полето „Текст“ бележки по казуса. Или попълнете съда, номера и годината. Изберете режим и натиснете „Започни справката“. Вдясно са последните справки и решенията на ВКС в базата по дни.{% endblock %}
+{% block page_hint %}„Нов случай“ е справка по касация срещу въззивно решение (чл. 280 ГПК). За отговор на въззивна жалба, искова молба, отговор на искова молба, въззивна или частна жалба – меню „Нов документ“ (без справка). Най-лесно: качете въззивното решение като файл – съдът, делото и годината се разпознават сами – и добавете в полето „Текст“ бележки по казуса. Или попълнете съда, номера и годината. Изберете режим и натиснете „Започни справката“. Вдясно са последните справки и решенията на ВКС в базата по дни.{% endblock %}
 {% block content %}
+<div class="notice no-print">Пишете <b>отговор на въззивна жалба</b>, искова молба или друг документ? Това е в
+  <a class="link" href="/pleadings">„Нов документ“</a> – там се качват всички документи по делото (може цялата папка) и AI пише без справка.</div>
 {% if last_failed %}{% set lp = last_failed.params %}
 <form class="notice retry-notice" method="post" action="/analyze/retry-last"
       onsubmit="return confirm('Да се пусне ли пак същата справка със същите документи?{{ ' Платена е, както първия път.' if lp.mode == 'ai' }}')">
@@ -87,7 +89,7 @@
         <label class="detail-item-row" data-drop>
           <div class="detail-left"><div class="radio-dot-icon"><div class="inner-dot"></div></div>
             <div class="detail-text"><span class="detail-label">Други документи по делото (по избор, до 5): първа инстанция, жалби, отговори · или ги довлечете тук</span>
-              <span class="file-pick"><input class="file-input" type="file" name="extra" multiple accept=".pdf,.docx,.html,.htm,.txt,.jpg,.jpeg,.png"
+              <span class="file-pick"><input class="file-input" type="file" name="extra" multiple data-accumulate data-max="5" accept=".pdf,.docx,.html,.htm,.txt,.jpg,.jpeg,.png"
                 onchange="this.parentNode.querySelector('.file-name').textContent = this.files.length ? (this.files.length === 1 ? this.files[0].name : this.files.length + ' файла') : 'няма избрани'">
                 <span class="file-btn">Избери файлове</span><span class="file-name">няма избрани</span></span></div></div>
           <div class="detail-right"><span class="detail-action-circle help-tip" title="AI ги чете като контекст за казуса; цитатите са само от въззивното решение.">{{ icon('doc', 11) }}</span></div>

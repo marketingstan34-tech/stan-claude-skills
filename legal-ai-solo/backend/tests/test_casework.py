@@ -302,6 +302,7 @@ def test_failed_report_can_be_run_again(client, monkeypatch):
     assert c2.get(job_url).status_code == 404
     page = c2.get("/analyze").text
     assert "Последната справка не успя" in page and "reshenie.txt" in page and "Платена е" in page
+    assert 'name="extra" multiple data-accumulate data-max="5"' in page and 'href="/pleadings"' in page
     r = c2.post("/analyze/retry-last", headers=h, follow_redirects=False)
     assert r.status_code == 303 and started[2]["file"] == started[0]["file"]
     # a report made since: nothing to offer; a removed upload: nothing to offer
@@ -975,3 +976,5 @@ def test_pleadings_without_a_report(client, monkeypatch):
     assert "на касационна жалба" in t and "Наказателно постановление №" in t and "чл. 80 ГПК" not in t
     page = c.get(f"/pleadings/{pid3}").text
     assert "Административен съд – Пловдив" in page and "Горен съд" in page
+    assert "Основен документ: „касационна жалба“ – kasacionna.txt" in page
+    assert "Липсва „решение“" in c.get(f"/pleadings/{pid2}").text

@@ -223,6 +223,43 @@
 })();
 </script>
 <script>
+/* File fields marked data-accumulate: each "Избери файлове" (or drop) ADDS to the files chosen before instead of
+   replacing them, as a browser does by default; the chosen files are listed, each with "махни". */
+(function () {
+  Array.prototype.forEach.call(document.querySelectorAll('input[type=file][data-accumulate]'), function (input) {
+    var max = parseInt(input.getAttribute('data-max') || '0', 10), kept = [];
+    var list = document.createElement('ul'); list.className = 'picked-files';
+    (input.closest('.detail-text') || input.parentNode).appendChild(list);
+    var label = input.parentNode.querySelector('.file-name');
+    function sync() {
+      var dt = new DataTransfer();
+      kept.forEach(function (f) { dt.items.add(f); });
+      input.files = dt.files;
+      list.innerHTML = '';
+      kept.forEach(function (f, i) {
+        var li = document.createElement('li'), b = document.createElement('button');
+        li.appendChild(document.createTextNode(f.name + ' '));
+        b.type = 'button'; b.className = 'link-button'; b.textContent = 'махни';
+        b.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); kept.splice(i, 1); sync(); });
+        li.appendChild(b); list.appendChild(li);
+      });
+      if (max && kept.length > max) {
+        var w = document.createElement('li'); w.className = 'picked-warn';
+        w.textContent = 'Най-много ' + max + ' – махнете ' + (kept.length - max) + '.';
+        list.appendChild(w);
+      }
+      if (label) label.textContent = kept.length ? (kept.length === 1 ? '1 файл' : kept.length + ' файла') : 'няма избрани';
+    }
+    input.addEventListener('change', function () {
+      Array.prototype.forEach.call(input.files, function (f) {
+        if (!kept.some(function (k) { return k.name === f.name && k.size === f.size; })) kept.push(f);
+      });
+      sync();
+    });
+  });
+})();
+</script>
+<script>
 window.addEventListener('beforeprint', function () {
   document.querySelectorAll('details:not([data-print="closed"])').forEach(function (d) { d.open = true; });
 });

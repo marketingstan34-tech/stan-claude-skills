@@ -455,3 +455,7 @@ details.small summary{cursor:pointer;color:var(--primary,#5b5bd6)}
 .retry-notice { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin-bottom: 14px; }
 .retry-notice span { flex: 1 1 320px; }
 .retry-notice .kit-submit { width: auto; padding: 8px 18px; }
+/* the files chosen in a data-accumulate field */
+.picked-files { list-style: none; margin: 6px 0 0; padding: 0; font-size: 12.5px; }
+.picked-files li { padding: 2px 0; overflow-wrap: anywhere; }
+.picked-files .picked-warn { color: #b42318; font-weight: 600; }
