@@ -38,6 +38,7 @@ FIELDS = {   # name -> max length
 KINDS = {
     "iskova": {
         "title": "Искова молба (чл. 127–128 ГПК)", "short": "Искова молба", "main": None,
+        "side": "клиентът е ищец: търсим практика, която подкрепя иска му",
         "hint": "Качете договорите, кореспонденцията и другите доказателства. В бележките опишете фактите и "
                 "какво иска клиентът (сума, вещ, установяване).",
         "task": """Напиши искова молба по чл. 127 и чл. 128 ГПК в полза на клиента на адвоката (ищец). Изложи
@@ -52,6 +53,7 @@ KINDS = {
     "otgovor_iskova": {
         "title": "Отговор на искова молба (чл. 131 ГПК)", "short": "Отговор на искова молба",
         "main": "искова молба",
+        "side": "клиентът е ответник: точките са твърденията на ищеца, търсим практика за възраженията срещу тях",
         "hint": "Качете исковата молба на насрещната страна с приложенията ѝ и доказателствата на клиента. "
                 "В бележките опишете позицията на клиента.",
         "task": """Напиши отговор по чл. 131 ГПК на исковата молба на насрещната страна (тя е ОСНОВНИЯТ ДОКУМЕНТ) в
@@ -67,6 +69,7 @@ evidence – доказателствата и доказателственит�
     },
     "vazzivna": {
         "title": "Въззивна жалба (чл. 258–260 ГПК)", "short": "Въззивна жалба", "main": "решение",
+        "side": "клиентът обжалва решението: точките са изводите на съда, срещу които се жалим",
         "hint": "Качете обжалваното първоинстанционно решение, исковата молба, отговора, протоколите и "
                 "доказателствата. В бележките – кое не е наред според клиента.",
         "task": """Напиши въззивна жалба по чл. 258–260 ГПК срещу първоинстанционното решение (ОСНОВНИЯТ
@@ -79,6 +82,7 @@ evidence – доказателствата и доказателственит�
     "otgovor_vazzivna": {
         "title": "Отговор на въззивна жалба (чл. 263 ГПК)", "short": "Отговор на въззивна жалба",
         "main": "въззивна жалба",
+        "side": "клиентът защитава първоинстанционното решение: точките са оплакванията във въззивната жалба",
         "hint": "Пред окръжния съд (жалба срещу решение на районния съд) или пред апелативния съд (жалба срещу "
                 "решение на окръжния съд като първа инстанция). Качете въззивната жалба на насрещната страна и "
                 "първоинстанционното решение (защитаваме го), както и другите документи по делото.",
@@ -92,6 +96,7 @@ evidence – доказателствата и доказателственит�
     "otgovor_kasacionna_an": {
         "title": "Отговор на касационна жалба по АНД (пред административния съд)",
         "short": "Отговор на касационна жалба (АНД)", "main": "касационна жалба", "practice": False,
+        "side": "клиентът защитава решението на районния съд: точките са оплакванията в касационната жалба",
         "hint": "Административно-наказателно дело: решение на районния съд по наказателно постановление, "
                 "обжалвано с касационна жалба пред административния съд. Качете касационната жалба, решението на "
                 "районния съд, наказателното постановление, акта (АУАН) и протоколите. Практиката на ВКС от "
@@ -111,6 +116,7 @@ evidence – доказателствата и доказателственит�
     },
     "chastna": {
         "title": "Частна жалба (чл. 274–278 ГПК)", "short": "Частна жалба", "main": "определение",
+        "side": "клиентът обжалва определението: точките са изводите на съда, срещу които се жалим",
         "hint": "Качете обжалваното определение и документите, по които е постановено.",
         "task": """Напиши частна жалба по чл. 274–278 ГПК срещу определението (ОСНОВНИЯТ ДОКУМЕНТ) в полза на
 клиента на адвоката: защо определението е неправилно (процесуалният закон и фактите по делото) и какво
@@ -174,6 +180,132 @@ ISSUES_SCHEMA = {
         "properties": {"text": {"type": "string"},
                        "word_sets": {"type": "array", "items": {"type": "array", "items": {"type": "string"}}}}}}},
 }
+
+
+# ---------- the report for a filing (справка): the points of the dispute and the practice for each ----------
+
+REPORT_ACTS = 6         # decisions assessed per point
+TYPICAL_REPORT_USD = (0.1, 0.6)
+
+POINTS_INSTRUCTIONS = """Подготвяш справка за адвокат преди да пише документ. Позиция на клиента: {side}.
+По ОСНОВНИЯ ДОКУМЕНТ, другите документи и бележките посочи 2–6 точки на спора – за отговор: всяко отделно
+оплакване или твърдение на насрещната страна; за жалба или искова молба: всеки правен въпрос, от който
+зависи нашето искане. За всяка точка:
+- text: точката с 1–2 изречения;
+- opponent: какво твърди насрещната страна по нея (празен низ, ако не е ясно);
+- our_position: какво трябва да докажем или възразим ние;
+- word_sets: 2–3 набора от 2–3 думи за търсене в решенията на ВКС – характерни за проблема думи във
+  формата, в която се срещат в мотивите (член – само цифрите). Без общи думи (съд, решение, иск, ГПК, ЗЗД,
+  договор).
+Не измисляй факти – само от документите."""
+
+POINTS_SCHEMA = {
+    "type": "object", "additionalProperties": False, "required": ["points"],
+    "properties": {"points": {"type": "array", "items": {
+        "type": "object", "additionalProperties": False,
+        "required": ["text", "opponent", "our_position", "word_sets"],
+        "properties": {"text": {"type": "string"}, "opponent": {"type": "string"},
+                       "our_position": {"type": "string"},
+                       "word_sets": {"type": "array", "items": {"type": "array", "items": {"type": "string"}}}}}}},
+}
+
+STANCES = ("в наша полза", "против нас", "неотносимо")
+
+ASSESS_POINT_INSTRUCTIONS = """Позиция на клиента: {side}.
+ТОЧКА НА СПОРА: {text}
+Насрещната страна твърди: {opponent}
+Ние твърдим: {our_position}
+
+За всяко решение на ВКС по-долу (етикетът дословно в label) прецени по откъсите от мотивите:
+- stance: „в наша полза“ (разрешението подкрепя нашата позиция по точката), „против нас“ (подкрепя
+  насрещната страна) или „неотносимо“ (друг въпрос или друга фактическа обстановка);
+- reason: 1–2 изречения защо;
+- quote: дословен откъс от мотивите (до 400 знака), който показва разрешението; празен низ при „неотносимо“.
+Не преценявай по заглавието – само по откъсите."""
+
+ASSESS_POINT_SCHEMA = {
+    "type": "object", "additionalProperties": False, "required": ["acts"],
+    "properties": {"acts": {"type": "array", "items": {
+        "type": "object", "additionalProperties": False, "required": ["label", "stance", "reason", "quote"],
+        "properties": {"label": {"type": "string"}, "stance": {"type": "string", "enum": list(STANCES)},
+                       "reason": {"type": "string"}, "quote": {"type": "string"}}}}},
+}
+
+
+def _quote_ok(quote: str, sources: list[str]) -> bool:
+    from legal_ai.cassation.pipeline import check_quote
+    q = (quote or "").strip().strip("„“\"")
+    return bool(q) and any(check_quote(src, q).status == "text_verified" for src in sources if src)
+
+
+def make_report(ai, kind: str, item: dict, docs_read: list[dict], conn, today: date | None = None,
+                progress=lambda msg: None) -> dict:
+    """The points of the dispute from the documents, and for each the VKS practice of the own database
+    assessed as in our favour, against us or not relevant, with a quotation checked verbatim."""
+    spec = KINDS[kind]
+    main, others = split_docs(kind, docs_read)
+    if spec["main"] and main is None:
+        raise ValueError(f"Няма {spec['main']} в документите – качете я/го, за да се направи справката.")
+    cfg = ai.config
+    side = spec.get("side", "")
+    parts = []
+    if item.get("notes"):
+        parts.append(f"=== БЕЛЕЖКИ НА АДВОКАТА ===\n{item['notes']}")
+    if main:
+        parts.append(f"=== ОСНОВНИЯТ ДОКУМЕНТ: {main[0]} ===\n{main[1][:DOC_EACH]}")
+    progress("AI чете документите и отделя точките на спора…")
+    points = ai.structured(model=cfg.light_model, system=P.SYSTEM_BASE,
+                           user=POINTS_INSTRUCTIONS.format(side=side) + "\n\n" + "\n\n".join(parts)
+                           + _doc_block(others, P.CONTEXT_HEADER.replace("не е въззивното решение",
+                                                                           "документ по делото")),
+                           schema_name="report_points", schema=POINTS_SCHEMA).get("points", [])
+    stance_model = getattr(cfg, "stance_model", "") or cfg.analysis_model
+    out = []
+    for i, pt in enumerate(points, 1):
+        entry = {**pt, "practice": []}
+        if spec.get("practice", True) and conn is not None:
+            progress(f"Практика на ВКС по точка {i} от {len(points)}…")
+            found = find_practice(conn, [pt], today or date.today(), limit=REPORT_ACTS)
+            if found:
+                listing = "\n\n".join(f"label: {p['label']}\n" + "\n".join(f"Откъс: „{t}“" for t in p["passages"])
+                                       for p in found)
+                judged = ai.structured(model=stance_model, system=P.SYSTEM_BASE,
+                                       user=ASSESS_POINT_INSTRUCTIONS.format(side=side, **{k: pt.get(k, "") for k in
+                                                                                         ("text", "opponent",
+                                                                                          "our_position")})
+                                       + "\n\n" + listing,
+                                       schema_name="report_point", schema=ASSESS_POINT_SCHEMA,
+                                       effort=getattr(cfg, "stance_effort", None)).get("acts", [])
+                by_label = {p["label"]: p for p in found}
+                for a in judged:
+                    p = by_label.get(a.get("label"))
+                    if p is None or a.get("stance") not in STANCES:
+                        continue   # a decision that was not given is never reported
+                    quote = a.get("quote", "").strip().strip("„“\"")
+                    entry["practice"].append({"label": p["label"], "url": p.get("url"), "stance": a["stance"],
+                                              "reason": a.get("reason", "").strip(),
+                                              "quote": quote if _quote_ok(quote, p["passages"]) else "",
+                                              "passages": p["passages"]})
+                order = {s: k for k, s in enumerate(STANCES)}
+                entry["practice"].sort(key=lambda x: order[x["stance"]])
+        out.append(entry)
+    return {"kind": kind, "side": side, "points": out, "main_doc": main[0] if main else "",
+            "model": stance_model, "created_at": datetime.now(timezone.utc).isoformat(),
+            "usage": {"calls": ai.usage.calls, "input_tokens": ai.usage.input_tokens,
+                      "output_tokens": ai.usage.output_tokens, "by_model": ai.usage.by_model}}
+
+
+def report_practice(report: dict) -> list[dict]:
+    """The decisions of a report for the writer: in our favour and against us (to be answered), once each."""
+    seen: dict[str, dict] = {}
+    for pt in report.get("points", []):
+        for p in pt.get("practice", []):
+            if p["stance"] == "неотносимо":
+                continue
+            e = seen.setdefault(p["label"], {"label": p["label"], "url": p.get("url"), "stance": p["stance"],
+                                            "passages": list(p.get("passages", [])), "points": []})
+            e["points"].append(pt["text"])
+    return list(seen.values())
 
 
 # ---------- storage ----------
@@ -256,6 +388,19 @@ def save_draft(storage: Path, pid: str, draft: dict) -> None:
     _write(root(storage) / pid / "draft.json", draft)
 
 
+def load_report(storage: Path, pid: str) -> dict | None:
+    if not valid_id(pid):
+        return None
+    try:
+        return json.loads((root(storage) / pid / "report.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+
+
+def save_report(storage: Path, pid: str, report: dict) -> None:
+    _write(root(storage) / pid / "report.json", report)
+
+
 # ---------- practice from the own database ----------
 
 def _stems(words: list[str]) -> list[str]:
@@ -275,7 +420,7 @@ def best_passages(paragraphs: list[str], words: list[str], limit: int = 2) -> li
     return [p[:PASSAGE_CHARS] for _, _, p in scored[:limit]]
 
 
-def find_practice(conn, issues: list[dict], cutoff: date) -> list[dict]:
+def find_practice(conn, issues: list[dict], cutoff: date, limit: int = PRACTICE_ACTS) -> list[dict]:
     """[{label, url, passages}] from the own database for the issues (art. 290 and interpretative)."""
     from legal_ai.cassation.local import key_words, load_act, local_broad, local_candidates
     if conn is None:
@@ -292,7 +437,7 @@ def find_practice(conn, issues: list[dict], cutoff: date) -> list[dict]:
             score[did] = score.get(did, 0) + 1
             words_for.setdefault(did, []).extend(broad)
     out = []
-    for did in sorted(score, key=lambda d: -score[d])[:PRACTICE_ACTS]:
+    for did in sorted(score, key=lambda d: -score[d])[:limit]:
         act = load_act(conn, did)
         if act is None:
             continue
@@ -309,7 +454,8 @@ def _doc_block(docs_list: list[tuple[str, str]], header: str) -> str:
 
 
 def prompt(kind: str, item: dict, main: tuple[str, str] | None, other_docs: list[tuple[str, str]],
-           practice: list[dict], style: list[tuple[str, str]], archive: list[tuple[str, str]]) -> str:
+           practice: list[dict], style: list[tuple[str, str]], archive: list[tuple[str, str]],
+           report: dict | None = None) -> str:
     spec = KINDS[kind]
     parts = [spec["task"], _RULES]
     if not spec.get("practice", True):
@@ -320,8 +466,16 @@ def prompt(kind: str, item: dict, main: tuple[str, str] | None, other_docs: list
         parts.append(f"=== БЕЛЕЖКИ НА АДВОКАТА (позицията и целта на клиента; не цитирай от тях) ===\n{item['notes']}")
     if main:
         parts.append(f"=== ОСНОВНИЯТ ДОКУМЕНТ: {main[0]} ===\n{main[1][:DOC_EACH]}")
-    prac = "\n\n".join(f"- {p['label']}\n" + "\n".join(f"  Откъс: „{t}“" for t in p["passages"]) for p in practice)
-    parts.append(f"=== ПРАКТИКА НА ВКС (от базата; цитирай само ако подкрепя довода) ===\n{prac or '(няма намерена)'}")
+    if report and report.get("points"):
+        pts = "\n".join(f"{k}. {pt.get('text', '')}\n   Насрещната страна: {pt.get('opponent') or '-'}\n"
+                        f"   Ние: {pt.get('our_position') or '-'}" for k, pt in enumerate(report["points"], 1))
+        parts.append("=== СПРАВКА: ТОЧКИТЕ НА СПОРА (отговори на всяка поотделно) ===\n" + pts)
+    prac = "\n\n".join(
+        f"- {p['label']}" + (f" [{p['stance']}]" if p.get("stance") else "") + "\n"
+        + "\n".join(f"  Откъс: „{t}“" for t in p["passages"]) for p in practice)
+    note = ("цитирай „в наша полза“ в подкрепа; „против нас“ – само за да покажеш защо не е приложима"
+            if report else "цитирай само ако подкрепя довода")
+    parts.append(f"=== ПРАКТИКА НА ВКС (от базата; {note}) ===\n{prac or '(няма намерена)'}")
     text = "\n\n".join(parts)
     text += _doc_block(other_docs, P.CONTEXT_HEADER.replace("не е въззивното решение", "документ по делото"))
     text += P.context_block(style, P.STYLE_EACH, P.STYLE_TOTAL, P.STYLE_HEADER) if style else ""
@@ -343,7 +497,7 @@ def split_docs(kind: str, docs_read: list[dict]) -> tuple[tuple[str, str] | None
 
 
 def generate(ai, kind: str, item: dict, docs_read: list[dict], conn, style=None, archive=None,
-             today: date | None = None, progress=lambda msg: None) -> dict:
+             today: date | None = None, progress=lambda msg: None, report: dict | None = None) -> dict:
     spec = KINDS[kind]
     main, others = split_docs(kind, docs_read)
     if spec["main"] and main is None:
@@ -352,7 +506,10 @@ def generate(ai, kind: str, item: dict, docs_read: list[dict], conn, style=None,
     topic = (item.get("notes", "") + "\n\n" + (main[1] if main else "\n".join(t for _, t in others)))[:40_000]
     issues: list[dict] = []
     practice: list[dict] = []
-    if spec.get("practice", True):   # the own database holds civil VKS practice only
+    if report:   # the lawyer's report: its points and the practice assessed there, no new search
+        issues = [{"text": pt.get("text", "")} for pt in report.get("points", [])]
+        practice = report_practice(report)
+    elif spec.get("practice", True):   # the own database holds civil VKS practice only
         progress("AI определя правните въпроси за търсене на практика…")
         issues = ai.structured(model=cfg.light_model, system=P.SYSTEM_BASE,
                                user=f"{ISSUES_INSTRUCTIONS}\n\n{topic}", schema_name="pleading_issues",
@@ -361,7 +518,7 @@ def generate(ai, kind: str, item: dict, docs_read: list[dict], conn, style=None,
         practice = find_practice(conn, issues, today or date.today())
     progress(f"AI пише: {spec['title']} (обикновено 3–8 минути)…")
     raw = ai.structured(model=cfg.analysis_model, system=P.SYSTEM_BASE,
-                        user=prompt(kind, item, main, others, practice, style or [], archive or []),
+                        user=prompt(kind, item, main, others, practice, style or [], archive or [], report),
                         schema_name="pleading", schema=PLEADING_SCHEMA)
     allowed = {p["label"] for p in practice}
     sources = [t for _, t in others] + ([main[1]] if main else []) + [t for p in practice for t in p["passages"]]

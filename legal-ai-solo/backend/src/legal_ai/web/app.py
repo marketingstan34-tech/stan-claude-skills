@@ -736,11 +736,14 @@ def create_app() -> FastAPI:
         from legal_ai.cassation import pleadings as PL
         item = pleading_or_404(pid)
         draft = PL.load_draft(storage, pid)
+        report = PL.load_report(storage, pid)
         cost = cost_usd(draft["usage"].get("by_model") or {}) if draft and draft.get("usage") else None
+        report_cost = cost_usd(report["usage"].get("by_model") or {}) if report and report.get("usage") else None
         return render(request, "pleading.html", {
-            "item": item, "spec": PL.KINDS[item["kind"]], "draft": draft,
+            "item": item, "spec": PL.KINDS[item["kind"]], "draft": draft, "report": report,
             "blocks": PL.build(item, draft) if draft else [], "docs": PL.docs(storage, pid).items(),
-            "cost": cost, "price_range": TYPICAL_APPEAL_USD, "busy": runner.busy()})
+            "cost": cost, "report_cost": report_cost, "price_range": TYPICAL_APPEAL_USD,
+            "report_price": PL.TYPICAL_REPORT_USD, "busy": runner.busy()})
 
     @app.post("/pleadings/{pid}")
     async def pleading_save(request: Request, pid: str):
@@ -772,6 +775,17 @@ def create_app() -> FastAPI:
             raise HTTPException(403, "Заявката не идва от тази страница.")
         pleading_or_404(pid)
         job = runner.start({"mode": "pleading", "pleading_id": pid})
+        if job is None:
+            return RedirectResponse(f"/pleadings/{pid}?busy=1", status_code=303)
+        return RedirectResponse(f"/jobs/{job.id}", status_code=303)
+
+    @app.post("/pleadings/{pid}/report")
+    def pleading_report(request: Request, pid: str):
+        """The report for this filing: the points of the dispute and the VKS practice for each."""
+        if not same_origin(request):
+            raise HTTPException(403, "Заявката не идва от тази страница.")
+        pleading_or_404(pid)
+        job = runner.start({"mode": "pleading_report", "pleading_id": pid})
         if job is None:
             return RedirectResponse(f"/pleadings/{pid}?busy=1", status_code=303)
         return RedirectResponse(f"/jobs/{job.id}", status_code=303)

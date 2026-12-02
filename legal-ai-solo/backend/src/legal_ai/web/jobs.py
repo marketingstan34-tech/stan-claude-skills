@@ -63,7 +63,7 @@ class JobRunner:
             return self._run_filing(job)
         if job.params.get("mode") == "benchmark":
             return self._run_benchmark(job)
-        if job.params.get("mode") == "pleading":
+        if job.params.get("mode") in ("pleading", "pleading_report"):
             return self._run_pleading(job)
         from legal_ai.ai import load_ai_config, make_provider
         from legal_ai.cassation.pipeline import run_analysis, save_run
@@ -247,10 +247,16 @@ class JobRunner:
                 conn = connect(os.environ["DATABASE_URL"])
             ai = make_provider(load_ai_config())
             job.cleanup = ai.close
-            draft = PL.generate(ai, item["kind"], item, docs_read, conn, style, past,
-                                progress=lambda msg: setattr(job, "message", msg))
-            PL.save_draft(storage, pid, draft)
-            job.redirect = f"/pleadings/{pid}"
+            if job.params.get("mode") == "pleading_report":
+                PL.save_report(storage, pid, PL.make_report(ai, item["kind"], item, docs_read, conn,
+                                                            progress=lambda msg: setattr(job, "message", msg)))
+                job.redirect = f"/pleadings/{pid}#report"
+            else:
+                draft = PL.generate(ai, item["kind"], item, docs_read, conn, style, past,
+                                    progress=lambda msg: setattr(job, "message", msg),
+                                    report=PL.load_report(storage, pid))
+                PL.save_draft(storage, pid, draft)
+                job.redirect = f"/pleadings/{pid}"
             job.status = "done"
             job.message = "Готово."
         except Exception as exc:  # noqa: BLE001 - shown to the local user

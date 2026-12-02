@@ -10,8 +10,11 @@
       {% if request.query_params.get('busy') %}<div class="notice">Вече тече друга справка. Опитайте след малко.</div>{% endif %}
       {% if draft %}<a class="kit-submit" href="/pleadings/{{ item.id }}/docx" style="display:block;text-align:center">Свали като Word</a>
         <p class="muted small">Написан на {{ draft.created_at[:10].split('-')|reverse|join('.') }} · {{ draft.model }}{% if cost is not none %} · ≈ {{ '%.2f'|format(cost) }} ${% endif %}</p>{% endif %}
-      <form method="post" action="/pleadings/{{ item.id }}/write" onsubmit="return confirm('Да напише ли AI {{ spec.short }}? Две платени заявки, около {{ '%.2f'|format(price_range[0]) }}–{{ '%.2f'|format(price_range[1]) }} $.')">
-        <button class="kit-submit {{ 'light' if draft }}" type="submit" {{ 'disabled' if busy }}>{{ 'Тече друга справка…' if busy else ('Напиши наново с AI' if draft else 'Напиши с AI') }}</button></form>
+      <form method="post" action="/pleadings/{{ item.id }}/report" onsubmit="return confirm('Справка за {{ spec.short|lower }}: AI отделя точките на спора и преценява практиката на ВКС от базата по всяка. Платено, около {{ '%.2f'|format(report_price[0]) }}–{{ '%.2f'|format(report_price[1]) }} $.')">
+        <button class="kit-submit {{ 'light' if report or draft }}" type="submit" {{ 'disabled' if busy }}>{{ 'Тече друга справка…' if busy else ('Направи справката наново' if report else '1. Справка по делото') }}</button></form>
+      {% if report %}<p class="muted small"><a class="link" href="#report">Справка</a> от {{ report.created_at[:10].split('-')|reverse|join('.') }}{% if report_cost is not none %} · ≈ {{ '%.2f'|format(report_cost) }} ${% endif %} – черновата се пише по нея.</p>{% endif %}
+      <form method="post" action="/pleadings/{{ item.id }}/write" onsubmit="return confirm('Да напише ли AI {{ spec.short }}{{ ' по справката' if report }}? Платено, около {{ '%.2f'|format(price_range[0]) }}–{{ '%.2f'|format(price_range[1]) }} $.')">
+        <button class="kit-submit {{ 'light' if draft }}" type="submit" {{ 'disabled' if busy }}>{{ 'Тече друга справка…' if busy else ('Напиши наново с AI' if draft else '2. Напиши с AI') }}</button></form>
       <a class="link" href="/pleadings" style="text-align:center;font-size:12px">← всички документи</a>
     </div>
     <div class="card details-card">
@@ -58,6 +61,27 @@
     </div>
   </div>
   <div class="dash-col-right scroll-col">
+    {% if report %}
+    <details class="card page-card" id="report" {{ 'open' if not draft }}>
+      <summary><b>Справка за {{ spec.short|lower }}</b> <span class="muted small">· {{ report.side }}</span></summary>
+      <p class="muted small">Помощ за адвоката, не правно становище. Решенията са от собствената база (гражданска практика на ВКС по чл. 290 и ТР); цитатите са проверени дословно в мотивите.</p>
+      {% for pt in report.points %}
+      <div class="report-point">
+        <h3 class="section-heading">{{ loop.index }}. {{ pt.text }}</h3>
+        {% if pt.opponent %}<p><b>Насрещната страна:</b> {{ pt.opponent }}</p>{% endif %}
+        {% if pt.our_position %}<p><b>Ние:</b> {{ pt.our_position }}</p>{% endif %}
+        {% set useful = pt.practice|rejectattr('stance', 'equalto', 'неотносимо')|list %}
+        {% if useful %}<ul class="report-acts">
+          {% for p in useful %}<li><span class="status-chip {{ 'good' if p.stance == 'в наша полза' else 'bad' }}">{{ p.stance }}</span>
+            {% if p.url %}<a class="link" href="{{ p.url }}" target="_blank" rel="noopener">{{ p.label }}</a>{% else %}{{ p.label }}{% endif %}
+            <br><span class="muted small">{{ p.reason }}</span>
+            {% if p.quote %}<blockquote>„{{ p.quote }}“</blockquote>{% endif %}</li>{% endfor %}
+        </ul>{% elif spec.practice is defined and not spec.practice %}<p class="muted small">За този вид дело в базата няма практика.</p>
+        {% else %}<p class="muted small">Няма относимо решение на ВКС в базата по тази точка.</p>{% endif %}
+      </div>
+      {% endfor %}
+    </details>
+    {% endif %}
     {% if draft %}
     <div class="notice no-print">Чернова с AI – не е правно становище. Цитатите са проверени дословно в документите и в откъсите от практиката{% if draft.unverified_quotes %} – <b>{{ draft.unverified_quotes }} не са намерени и са маркирани</b>{% endif %}. Решенията на ВКС са само от базата (списъкът долу); текстовете на закона проверете.</div>
     <div class="card page-card legal-text draft-text">
@@ -71,7 +95,7 @@
     {% if draft.practice %}<details class="card page-card no-print"><summary class="muted">Практика на ВКС, дадена на AI ({{ draft.practice|length }})</summary><ul>
       {% for p in draft.practice %}<li>{% if p.url %}<a class="link" href="{{ p.url }}" target="_blank" rel="noopener">{{ p.label }}</a>{% else %}{{ p.label }}{% endif %}</li>{% endfor %}</ul>
       {% if draft.issues %}<p class="muted small">Търсено по: {{ draft.issues|join('; ') }}</p>{% endif %}</details>{% endif %}
-    {% else %}<div class="card page-card"><p>Още няма чернова. Попълнете данните, качете документите и натиснете „Напиши с AI“.</p></div>{% endif %}
+    {% elif not report %}<div class="card page-card"><p>Още няма чернова. Попълнете данните и качете документите. После „1. Справка по делото“ – AI отделя точките на спора (за отговор – оплакванията на насрещната страна) и намира практиката на ВКС в наша полза и против нас; накрая „2. Напиши с AI“ пише по справката. Справката може и да се пропусне.</p></div>{% endif %}
   </div>
 </div>
 {% endblock %}

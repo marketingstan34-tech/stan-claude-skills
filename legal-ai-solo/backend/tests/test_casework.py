@@ -337,6 +337,80 @@ def test_report_case_goes_to_an_administrative_penal_answer(client):
     names = [x["filename"] for x in PL.docs(storage, pid).items()]
     assert len(names) == 2 and names[1] == "parva.txt"
 
+def test_report_for_an_answer_to_an_appeal(client, monkeypatch):
+    """Справка for a filing: the appellant's complaints as points, the practice of the database judged
+    in our favour / against us with a verbatim quote, then the draft written from that report."""
+    import legal_ai.web.jobs as jobs
+    from legal_ai.cassation import pleadings as PL
+    c, d = client
+    h = {"origin": "http://127.0.0.1"}
+    storage = d.parent.parent
+    pid = PL.create(storage, "otgovor_vazzivna", {"court": "Районен съд – Пловдив", "upper_court": "Окръжен съд – Пловдив"})
+    appeal = ("ВЪЗЗИВНА ЖАЛБА\nот Банка АД срещу решението на районния съд. Съдът неправилно е приел, че "
+              "вземането е погасено по давност. " * 8)
+    PL.docs(storage, pid).add("zhalba.txt", appeal.encode(), appeal)
+    passage = ("Погасителната давност започва да тече от датата на изискуемостта на вземането, а не от "
+               "датата на поканата, когато падежът е уговорен в договора.")
+    monkeypatch.setattr(PL, "find_practice", lambda conn, issues, cutoff, limit=12: [
+        {"label": "Решение №5/01.02.2020 по дело №5/2019", "url": "https://www.vks.bg/x", "passages": [passage]},
+        {"label": "Решение №6/01.02.2021 по дело №6/2020", "url": "", "passages": ["Друг въпрос изобщо. " * 10]}])
+
+    class Fake:
+        def __init__(self):
+            self.prompts = []
+            self.config = type("C", (), {"analysis_model": "big", "light_model": "small", "assess_effort": "low",
+                                         "stance_model": "mid", "stance_effort": "low"})()
+            self.usage = type("U", (), {"calls": 3, "input_tokens": 10, "output_tokens": 5, "by_model": {}})()
+
+        def structured(self, **kw):
+            self.prompts.append(kw)
+            if kw["schema_name"] == "report_points":
+                return {"points": [{"text": "Давността за вземането", "opponent": "Вземането не е погасено",
+                                    "our_position": "Давността е изтекла", "word_sets": [["давност", "изискуемост"]]}]}
+            if kw["schema_name"] == "report_point":
+                return {"acts": [
+                    {"label": "Решение №5/01.02.2020 по дело №5/2019", "stance": "в наша полза", "reason": "Подкрепя.",
+                     "quote": "Погасителната давност започва да тече от датата на изискуемостта на вземането"},
+                    {"label": "Решение №6/01.02.2021 по дело №6/2020", "stance": "против нас", "reason": "Обратно.",
+                     "quote": "Този текст го няма в мотивите на решението изобщо, измислен е"},
+                    {"label": "Решение №99/2099 – не е дадено", "stance": "в наша полза", "reason": "", "quote": ""}]}
+            return {"intro": "Въззивната жалба е неоснователна.",
+                    "sections": [{"title": "По давността", "paragraphs": ["Вземането е погасено."],
+                                  "vks_labels": ["Решение №5/01.02.2020 по дело №5/2019"]}],
+                    "petitum": "да потвърдите решението", "claim_value": "", "evidence": [], "closing": "Моля."}
+
+    ai = Fake()
+    item = PL.load(storage, pid)
+    report = PL.make_report(ai, "otgovor_vazzivna", item, PL.docs(storage, pid).read_all(), conn=object())
+    assert [x["model"] for x in ai.prompts] == ["small", "mid"]
+    assert "защитава първоинстанционното решение" in ai.prompts[0]["user"] and "ОСНОВНИЯТ ДОКУМЕНТ: въззивна жалба" in ai.prompts[0]["user"]
+    acts = report["points"][0]["practice"]
+    assert [a["stance"] for a in acts] == ["в наша полза", "против нас"]     # the invented label is dropped
+    assert acts[0]["quote"].startswith("Погасителната давност") and acts[1]["quote"] == ""   # unverified quote dropped
+    PL.save_report(storage, pid, report)
+    page = c.get(f"/pleadings/{pid}").text
+    assert "Справка за отговор на въззивна жалба" in page and "в наша полза" in page and "Давността за вземането" in page
+    assert f"/pleadings/{pid}/report" in page and "2. Напиши с AI" in page
+    # the draft is written from the report: no new search, the stance is given to the writer
+    ai2 = Fake()
+    draft = PL.generate(ai2, "otgovor_vazzivna", item, PL.docs(storage, pid).read_all(), conn=None, report=report)
+    assert [x["schema_name"] for x in ai2.prompts] == ["pleading"]
+    u = ai2.prompts[0]["user"]
+    assert "СПРАВКА: ТОЧКИТЕ НА СПОРА" in u and "[в наша полза]" in u and "[против нас]" in u
+    assert draft["sections"][0]["vks_labels"] == ["Решение №5/01.02.2020 по дело №5/2019"]
+    # the route starts the job
+    started = []
+    monkeypatch.setattr(jobs.JobRunner, "_run", lambda self, job: started.append(job.params))
+    assert c.post(f"/pleadings/{pid}/report", headers=h, follow_redirects=False).status_code == 303
+    assert started == [{"mode": "pleading_report", "pleading_id": pid}]
+    assert c.post(f"/pleadings/{pid}/report", headers={"origin": "http://evil.example"}).status_code == 403
+    # no appeal uploaded: refused before any AI call
+    pid2 = PL.create(storage, "otgovor_vazzivna", {})
+    ai3 = Fake()
+    with pytest.raises(ValueError, match="въззивна жалба"):
+        PL.make_report(ai3, "otgovor_vazzivna", PL.load(storage, pid2), [], conn=None)
+    assert ai3.prompts == []
+
 def test_context_documents_in_the_prompts():
     from legal_ai.cassation import prompts as P
     from legal_ai.cassation.appeal import appeal_prompt

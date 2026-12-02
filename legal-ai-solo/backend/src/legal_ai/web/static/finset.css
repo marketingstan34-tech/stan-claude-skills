@@ -459,3 +459,10 @@ details.small summary{cursor:pointer;color:var(--primary,#5b5bd6)}
 .picked-files { list-style: none; margin: 6px 0 0; padding: 0; font-size: 12.5px; }
 .picked-files li { padding: 2px 0; overflow-wrap: anywhere; }
 .picked-files .picked-warn { color: #b42318; font-weight: 600; }
+/* the report of a filing: points of the dispute with the practice in our favour / against us */
+.report-point { border-top: 1px solid var(--fs-border); padding-top: 10px; margin-top: 10px; }
+.report-acts { list-style: none; padding: 0; margin: 6px 0 0; }
+.report-acts li { margin: 0 0 10px; }
+.report-acts .status-chip.good { background: #e7f7ee !important; color: #15803d !important; }
+.report-acts .status-chip.bad { background: #fde8e8 !important; color: #b42318 !important; }
+.report-acts blockquote { margin: 4px 0 0 0; padding-left: 10px; border-left: 3px solid var(--fs-border); font-size: 13px; }
