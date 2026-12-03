@@ -91,6 +91,10 @@ def create_app() -> FastAPI:
             max_calls = 140
         return {"report": pricing.report_usd(), "appeal": pricing.TYPICAL_APPEAL_USD, "max_calls": max_calls}
 
+    # a new deploy changes the files, so browsers load the new styles instead of a cached old copy
+    static_dir = Path(__file__).resolve().parent / "static"
+    asset_v = str(int(max((f.stat().st_mtime for f in static_dir.rglob("*.css")), default=0)))
+
     def _pleading_kinds() -> dict:
         from legal_ai.cassation.pleadings import KINDS
         return KINDS
@@ -100,7 +104,7 @@ def create_app() -> FastAPI:
             "running_job": runner.running(),
             "today": date.today().strftime("%d.%m.%Y"), "today_iso": date.today().isoformat(),
             "price": price_info(), "credits": credits.summary(storage, runs_dir),
-            "ai_name": _ai_name(), "pleading_kinds": _pleading_kinds(),
+            "ai_name": _ai_name(), "pleading_kinds": _pleading_kinds(), "asset_v": asset_v,
             **ctx}, status_code=status_code)
 
     def corpus_counts(cur) -> dict:
