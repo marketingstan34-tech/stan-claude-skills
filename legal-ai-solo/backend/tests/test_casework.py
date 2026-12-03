@@ -390,7 +390,7 @@ def test_report_for_an_answer_to_an_appeal(client, monkeypatch):
     PL.save_report(storage, pid, report)
     page = c.get(f"/pleadings/{pid}").text
     assert "Справка за отговор на въззивна жалба" in page and "в наша полза" in page and "Давността за вземането" in page
-    assert f"/pleadings/{pid}/report" in page and "2. Напиши с AI" in page
+    assert f"/pleadings/{pid}/report" in page and "3. Напиши с AI" in page and "Първо качете" not in page
     # the draft is written from the report: no new search, the stance is given to the writer
     ai2 = Fake()
     draft = PL.generate(ai2, "otgovor_vazzivna", item, PL.docs(storage, pid).read_all(), conn=None, report=report)
@@ -961,6 +961,32 @@ def test_pleadings_without_a_report(client, monkeypatch):
     h = {"origin": "http://127.0.0.1"}
     page = c.get("/pleadings").text
     assert "Нов документ" in page and 'name="notes"' in page and "data-dictate" in page and "Диктувай" in page
+    # documents can be chosen with the form; the new document opens with them, buttons enabled
+    r = c.post("/pleadings", data={"kind": "otgovor_vazzivna", "title": "С документи"},
+               files=[("files", ("zhalba.txt", ("ВЪЗЗИВНА ЖАЛБА\nот Банка АД. " + "Съдът е сгрешил. " * 40).encode(),
+                                   "text/plain"))], headers=h, follow_redirects=False)
+    assert r.status_code == 303 and r.headers["location"].endswith("#docs")
+    pid0 = r.headers["location"].split("/")[2].split("#")[0]
+    assert [x["kind"] for x in PL.docs(storage, pid0).items()] == ["въззивна жалба"]
+    p0 = c.get(f"/pleadings/{pid0}").text
+    assert "1. Документи по делото" in p0 and "Първо качете" not in p0 and "Основен документ: „въззивна жалба“" in p0
+    assert 'value="otgovor_vazzivna" selected' in c.get("/pleadings?kind=otgovor_vazzivna").text
+    page_a = c.get("/analyze").text
+    assert "Какво ще пишем?" in page_a and 'name="goal"' in page_a and '<option value="otgovor_vazzivna"' in page_a
+    # "Нов случай" with another goal: the files and the notes go to a new document, no report is started
+    started_a = []
+    monkeypatch.setattr(jobs.JobRunner, "_run", lambda self, job: started_a.append(job.params))
+    appeal_txt = ("ВЪЗЗИВНА ЖАЛБА\nот Банка АД срещу решението. " + "Съдът е сгрешил за давността. " * 30).encode()
+    first_txt = ("РЕШЕНИЕ\nРайонен съд – Пловдив отхвърля иска. " + "Вземането е погасено. " * 30).encode()
+    r = c.post("/analyze", data={"goal": "otgovor_vazzivna", "text": "Клиентът е ответник, искът е отхвърлен."},
+               files=[("document", ("zhalba.txt", appeal_txt, "text/plain")),
+                      ("extra", ("reshenie.txt", first_txt, "text/plain"))], headers=h, follow_redirects=False)
+    assert r.status_code == 303 and r.headers["location"].startswith("/pleadings/") and started_a == []
+    pid_a = r.headers["location"].split("/")[2].split("#")[0]
+    it_a = PL.load(storage, pid_a)
+    assert it_a["kind"] == "otgovor_vazzivna" and it_a["notes"].startswith("Клиентът е ответник") and it_a["title"] == "zhalba.txt"
+    assert sorted(x["kind"] for x in PL.docs(storage, pid_a).items()) == ["въззивна жалба", "първоинстанционно решение"]
+    assert c.post("/analyze", data={"goal": "nyama"}, headers=h).status_code == 400
     r = c.post("/pleadings", data={"kind": "otgovor_iskova", "title": "Иванов", "notes": "Вземането е погасено по давност."},
                headers=h, follow_redirects=False)
     pid = r.headers["location"].rsplit("/", 1)[1]

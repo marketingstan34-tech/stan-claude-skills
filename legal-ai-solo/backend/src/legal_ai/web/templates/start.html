@@ -6,6 +6,14 @@
 {% block page_hint %}Всичко текущо на едно място: срокове, какво остава по всеки случай и следващата стъпка. Случаите със статус „подадена жалба“ или „приключен“ не са тук – те са в „Справки“.{% endblock %}
 {% block content %}
 <div class="start-page">
+  <div class="card page-card what-to-write">
+    <h2 class="details-title">Какво ще пишем?</h2>
+    <div class="what-grid">
+      <a class="kit-submit" href="/analyze#case">Касационна жалба<small>справка по чл. 280 ГПК · ВКС</small></a>
+      {% for k, s in pleading_kinds.items() %}<a class="kit-submit light" href="/analyze?goal={{ k }}#case">{{ s.short }}<small>{{ s.upload }}</small></a>{% endfor %}
+    </div>
+    <p class="muted small">Изберете, качете основния документ и другите по делото, опишете случая – после справка и „Напиши с AI“.</p>
+  </div>
   {% if running_job %}
   <a class="card page-card start-running" href="/jobs/{{ running_job.id }}">{{ icon('bell', 16) }}
     <span><b>Тече справка</b> – {{ running_job.message or 'работи…' }} Щракнете, за да я видите.</span></a>

@@ -227,12 +227,12 @@
    replacing them, as a browser does by default; the chosen files are listed, each with "махни". */
 (function () {
   Array.prototype.forEach.call(document.querySelectorAll('input[type=file][data-accumulate]'), function (input) {
-    var max = parseInt(input.getAttribute('data-max') || '0', 10), kept = [];
+    var kept = [];
     var list = document.createElement('ul'); list.className = 'picked-files';
     (input.closest('.detail-text') || input.parentNode).appendChild(list);
     var label = input.parentNode.querySelector('.file-name');
     function sync() {
-      var dt = new DataTransfer();
+      var max = parseInt(input.getAttribute('data-max') || '0', 10), dt = new DataTransfer();
       kept.forEach(function (f) { dt.items.add(f); });
       input.files = dt.files;
       list.innerHTML = '';

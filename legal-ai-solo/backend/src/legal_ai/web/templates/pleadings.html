@@ -7,14 +7,20 @@
   <div class="dash-col-left">
     <div class="card details-card">
       <h2 class="details-title">Започни нов документ</h2>
-      <form method="post" action="/pleadings" class="kit-form">
+      <form method="post" action="/pleadings" class="kit-form" enctype="multipart/form-data">
         <label>Вид документ<select class="kit-input" name="kind" required>
-          {% for k, s in kinds.items() %}<option value="{{ k }}">{{ s.title }}</option>{% endfor %}</select></label>
+          {% for k, s in kinds.items() %}<option value="{{ k }}" {{ 'selected' if k == chosen }}>{{ s.title }}</option>{% endfor %}</select></label>
         <label>Кратко име (за списъка)<input class="kit-input" name="title" maxlength="160" placeholder="напр. Иванов срещу Банка АД"></label>
         <label>Какво иска клиентът – факти и цел<textarea class="kit-input" name="notes" rows="6" maxlength="20000" data-dictate placeholder="Кой, какво, кога, колко; какво искаме да постанови съдът; известни възражения на насрещната страна."></textarea></label>
+        <div class="docs-upload" data-drop>
+          <label>Документи по делото (жалбата, решението, исковата молба, протоколи… – по избор, може и по-късно)
+            <span class="file-pick"><input class="file-input" type="file" name="files" multiple data-accumulate accept=".pdf,.docx,.txt,.html,.htm,.jpg,.jpeg,.png,.zip">
+              <span class="file-btn">Избери файлове</span><span class="file-name">няма избрани</span></span></label>
+          <p class="drop-hint muted small">или ги довлечете тук; всеки избор добавя към списъка</p>
+        </div>
         <button class="kit-submit" type="submit">Създай</button>
       </form>
-      <p class="muted small">След това качвате документите по делото и натискате „Напиши с AI“. Нищо не се плаща, докато не натиснете.</p>
+      <p class="muted small">След това на страницата на документа: още документи (може цялата папка), „Справка по делото“ и „Напиши с AI“. Нищо не се плаща, докато не натиснете.</p>
       <p class="muted small">Касационна жалба, изложение и отговор по чл. 287 – от <a class="link" href="/analyze">Нов случай</a> (справка с практика на ВКС по въпросите).</p>
     </div>
   </div>

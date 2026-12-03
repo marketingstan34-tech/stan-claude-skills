@@ -466,3 +466,8 @@ details.small summary{cursor:pointer;color:var(--primary,#5b5bd6)}
 .report-acts .status-chip.good { background: #e7f7ee !important; color: #15803d !important; }
 .report-acts .status-chip.bad { background: #fde8e8 !important; color: #b42318 !important; }
 .report-acts blockquote { margin: 4px 0 0 0; padding-left: 10px; border-left: 3px solid var(--fs-border); font-size: 13px; }
+/* "Какво ще пишем?" on the new-case page */
+.what-to-write { margin-bottom: 14px; }
+.what-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 10px; margin: 8px 0; }
+.what-grid .kit-submit { display: flex; flex-direction: column; align-items: flex-start; text-align: left; padding: 10px 14px; height: auto; }
+.what-grid .kit-submit small { font-weight: 400; font-size: 11.5px; opacity: .8; margin-top: 2px; }

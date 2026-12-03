@@ -91,12 +91,16 @@ def create_app() -> FastAPI:
             max_calls = 140
         return {"report": pricing.report_usd(), "appeal": pricing.TYPICAL_APPEAL_USD, "max_calls": max_calls}
 
+    def _pleading_kinds() -> dict:
+        from legal_ai.cassation.pleadings import KINDS
+        return KINDS
+
     def render(request: Request, name: str, ctx: dict, status_code: int = 200):
         return _TEMPLATES.TemplateResponse(request, name, {
             "running_job": runner.running(),
             "today": date.today().strftime("%d.%m.%Y"), "today_iso": date.today().isoformat(),
             "price": price_info(), "credits": credits.summary(storage, runs_dir),
-            "ai_name": _ai_name(),
+            "ai_name": _ai_name(), "pleading_kinds": _pleading_kinds(),
             **ctx}, status_code=status_code)
 
     def corpus_counts(cur) -> dict:
@@ -332,13 +336,35 @@ def create_app() -> FastAPI:
                       year_text: str = Form("", alias="year", max_length=20), case_type: str = Form(""),
                       until: str = Form(""), mode: str = Form("noai"),
                       document: UploadFile | None = File(None), text: str = Form("", max_length=400_000),
-                      extra: list[UploadFile] | None = File(None)):
+                      extra: list[UploadFile] | None = File(None), goal: str = Form("kasacionna")):
         if not same_origin(request):
             raise HTTPException(403, "Заявката не идва от тази страница.")
 
         def form_error(msg: str, status: int = 400):
             return render(request, "analyze.html", {"courts": COURTS, "busy": runner.busy(), "error": msg,
                                                     **dashboard(None)}, status_code=status)
+
+        from legal_ai.cassation import pleadings as PL
+        if goal in PL.KINDS:   # any other document: it is made in "Нов документ" with these files and notes
+            from legal_ai.upload import MAX_BYTES, UploadError, read_upload
+            chosen = [f for f in ([document] if document is not None else []) + list(extra or [])
+                      if f is not None and f.filename]
+            first = os.path.basename(chosen[0].filename)[:120] if chosen else ""
+            pid = PL.create(storage, goal, {"title": first, "notes": text.strip()})
+            files, skipped = PL.docs(storage, pid), []
+            for f in chosen:
+                body = f.file.read(MAX_BYTES + 1)
+                try:
+                    content, _, _ = read_upload(f.filename, body, ocr=False)
+                    files.add(f.filename, body, content)
+                except (UploadError, ValueError) as exc:
+                    skipped.append(f"{os.path.basename(f.filename)[:80]} ({exc})")
+            if skipped:
+                return RedirectResponse(f"/pleadings/{pid}?doc_error={quote('Не са добавени: ' + '; '.join(skipped[:8]))}#docs",
+                                        status_code=303)
+            return RedirectResponse(f"/pleadings/{pid}#docs", status_code=303)
+        if goal != "kasacionna":
+            return form_error("Изберете какво ще пишем.")
 
         # empty number and year are allowed (the document is enough); browsers send them as ""
         case = int(case_text) if case_text.strip().isdigit() else None
@@ -717,7 +743,8 @@ def create_app() -> FastAPI:
     @app.get("/pleadings", response_class=HTMLResponse)
     def pleadings_page(request: Request):
         from legal_ai.cassation import pleadings as PL
-        return render(request, "pleadings.html", {"kinds": PL.KINDS, "items": PL.all_items(storage)})
+        return render(request, "pleadings.html", {"kinds": PL.KINDS, "items": PL.all_items(storage),
+                                                  "chosen": request.query_params.get("kind", "")})
 
     @app.post("/pleadings")
     async def pleadings_create(request: Request):
@@ -728,6 +755,8 @@ def create_app() -> FastAPI:
         if form.get("kind") not in PL.KINDS:
             raise HTTPException(400, "Изберете вид документ.")
         pid = PL.create(storage, form["kind"], dict(form))
+        if any(getattr(f, "filename", "") for f in form.getlist("files")):   # documents chosen with the form
+            return await add_files(request, PL.docs(storage, pid), f"/pleadings/{pid}#docs")
         return RedirectResponse(f"/pleadings/{pid}", status_code=303)
 
     @app.get("/pleadings/{pid}", response_class=HTMLResponse)

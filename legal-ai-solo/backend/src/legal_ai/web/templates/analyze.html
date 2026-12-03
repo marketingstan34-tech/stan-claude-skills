@@ -5,8 +5,6 @@
 {% block page_title %}Нов случай{% endblock %}
 {% block page_hint %}„Нов случай“ е справка по касация срещу въззивно решение (чл. 280 ГПК). За отговор на въззивна жалба, искова молба, отговор на искова молба, въззивна или частна жалба – меню „Нов документ“ (без справка). Най-лесно: качете въззивното решение като файл – съдът, делото и годината се разпознават сами – и добавете в полето „Текст“ бележки по казуса. Или попълнете съда, номера и годината. Изберете режим и натиснете „Започни справката“. Вдясно са последните справки и решенията на ВКС в базата по дни.{% endblock %}
 {% block content %}
-<div class="notice no-print">Пишете <b>отговор на въззивна жалба</b>, искова молба или друг документ? Това е в
-  <a class="link" href="/pleadings">„Нов документ“</a> – там се качват всички документи по делото (може цялата папка) и AI пише без справка.</div>
 {% if last_failed %}{% set lp = last_failed.params %}
 <form class="notice retry-notice" method="post" action="/analyze/retry-last"
       onsubmit="return confirm('Да се пусне ли пак същата справка със същите документи?{{ ' Платена е, както първия път.' if lp.mode == 'ai' }}')">
@@ -22,10 +20,15 @@
         <div class="profile-avatar-wrapper app-avatar-lg">{{ icon('scale', 22) }}</div>
         <div class="profile-name-info">
           <h2 class="profile-name">Нов случай</h2>
-          <p class="profile-role">Касация по чл. 280 ГПК · ВКС</p>
+          <p class="profile-role" id="goal-role">Касация по чл. 280 ГПК · ВКС</p>
         </div>
         <a class="card-options-btn" href="/reports" title="Всички справки">{{ icon('more') }}</a>
       </div>
+      <label class="goal-pick"><span class="slots-label">Какво ще пишем?</span>
+        <select class="kit-input" name="goal" id="goal">
+          <option value="kasacionna">Касационна жалба към ВКС (справка по чл. 280 ГПК)</option>
+          {% for k, s in pleading_kinds.items() %}<option value="{{ k }}" {{ 'selected' if request.query_params.get('goal') == k }}>{{ s.title }}</option>{% endfor %}
+        </select></label>
       <div class="profile-action-buttons">
         <a class="action-circle-btn black-btn" href="/analyze" title="Нов случай">{{ icon('case') }}</a>
         <a class="action-circle-btn light-btn" href="/reports" title="Справки">{{ icon('path') }}</a>
@@ -80,7 +83,7 @@
         </label>
         <label class="detail-item-row" data-drop>
           <div class="detail-left"><div class="radio-dot-icon"><div class="inner-dot"></div></div>
-            <div class="detail-text"><span class="detail-label">Въззивното решение – файл (PDF, Word, TXT, снимка) · или го довлечете тук</span>
+            <div class="detail-text"><span class="detail-label" data-kas="Въззивното решение – файл (PDF, Word, TXT, снимка) · или го довлечете тук" data-doc="Основният документ – напр. въззивната жалба, на която отговаряме, или обжалваното решение · или го довлечете тук">Въззивното решение – файл (PDF, Word, TXT, снимка) · или го довлечете тук</span>
               <span class="file-pick"><input class="file-input" type="file" name="document" accept=".pdf,.docx,.html,.htm,.txt,.jpg,.jpeg,.png"
                 onchange="this.parentNode.querySelector('.file-name').textContent = this.files.length ? this.files[0].name : 'няма избран файл'">
                 <span class="file-btn">Избери файл</span><span class="file-name">няма избран файл</span></span></div></div>
@@ -88,7 +91,7 @@
         </label>
         <label class="detail-item-row" data-drop>
           <div class="detail-left"><div class="radio-dot-icon"><div class="inner-dot"></div></div>
-            <div class="detail-text"><span class="detail-label">Други документи по делото (по избор, до 5): първа инстанция, жалби, отговори · или ги довлечете тук</span>
+            <div class="detail-text"><span class="detail-label" data-kas="Други документи по делото (по избор, до 5): първа инстанция, жалби, отговори · или ги довлечете тук" data-doc="Други документи по делото: решението, исковата молба, отговорите, протоколите… · или ги довлечете тук">Други документи по делото (по избор, до 5): първа инстанция, жалби, отговори · или ги довлечете тук</span>
               <span class="file-pick"><input class="file-input" type="file" name="extra" multiple data-accumulate data-max="5" accept=".pdf,.docx,.html,.htm,.txt,.jpg,.jpeg,.png"
                 onchange="this.parentNode.querySelector('.file-name').textContent = this.files.length ? (this.files.length === 1 ? this.files[0].name : this.files.length + ' файла') : 'няма избрани'">
                 <span class="file-btn">Избери файлове</span><span class="file-name">няма избрани</span></span></div></div>
@@ -96,7 +99,7 @@
         </label>
         <label class="detail-item-row detail-text-row">
           <div class="detail-left"><div class="radio-dot-icon"><div class="inner-dot"></div></div>
-            <div class="detail-text"><span class="detail-label">Текст – бележки на адвоката по казуса (или самото решение, ако нямате файл)</span>
+            <div class="detail-text"><span class="detail-label" data-kas="Текст – бележки на адвоката по казуса (или самото решение, ако нямате файл)" data-doc="Обяснете случая – кой е клиентът, какво искаме, кои доводи на насрещната страна оспорваме (може с „Диктувай“)">Текст – бележки на адвоката по казуса (или самото решение, ако нямате файл)</span>
               <textarea class="detail-value detail-input detail-textarea" name="text" rows="5" maxlength="400000" data-dictate
                 placeholder="С качен файл или номер на делото: опишете позицията на клиента и какво оспорваме – AI ще го вземе предвид. Без файл: поставете текста на въззивното решение (поне 300 знака)."></textarea></div></div>
         </label>
@@ -113,8 +116,8 @@
                 Таван: {{ price.max_calls }} AI заявки на справка. Точната сума е в {{ ai_name }} → Usage.</span></div></div>
           <div class="detail-right"><span class="detail-action-circle help-tip" title="Без AI: пътят на делото, обжалваният акт и цитираната практика. С AI: правни въпроси и практика „противоречи/подкрепя“.">{{ icon('ai', 11) }}</span></div>
         </div>
-        <button class="kit-submit" type="submit" {% if busy %}disabled{% endif %}>
-          {{ 'Вече тече справка…' if busy else 'Започни справката' }}</button>
+        <button class="kit-submit" type="submit" id="case-submit" {% if busy %}disabled data-busy{% endif %}>
+          <span data-kas="{{ 'Вече тече справка…' if busy else 'Започни справката' }}" data-doc="Създай документа – после справка и „Напиши с AI“">{{ 'Вече тече справка…' if busy else 'Започни справката' }}</span></button>
       </div>
     </div>
   </form>
@@ -148,6 +151,34 @@
   if (!sel || !badge) return;
   function sync() { var o = sel.options[sel.selectedIndex]; badge.textContent = (o && o.dataset.city) || 'от документа'; }
   window.addEventListener('pageshow', sync); sync();
+})();
+</script>
+<script>
+(function () {   /* "Какво ще пишем?": the cassation report, or any other document (it goes to "Нов документ") */
+  var goal = document.getElementById('goal'), form = document.getElementById('case');
+  var UPLOAD = {{ pleading_kinds|dictsort|map('last')|map(attribute='upload')|list|tojson }};
+  UPLOAD = (function (keys, vals) { var o = {}; keys.forEach(function (k, i) { o[k] = vals[i]; }); return o; })(
+    {{ pleading_kinds|dictsort|map('first')|list|tojson }}, UPLOAD);
+  if (!goal || !form) return;
+  var kasOnly = ['court', 'case', 'year', 'case_type', 'mode', 'until'].map(function (n) {
+    var el = form.querySelector('[name="' + n + '"]');
+    return el && (el.closest('.detail-item-row') || el.closest('.time-slots-section'));
+  }).filter(Boolean);
+  function apply() {
+    var kas = goal.value === 'kasacionna', btn = document.getElementById('case-submit');
+    kasOnly.forEach(function (el) { el.style.display = kas ? '' : 'none'; });
+    Array.prototype.forEach.call(form.querySelectorAll('[data-kas][data-doc]'), function (el) {
+      el.textContent = kas ? el.getAttribute('data-kas') : el.getAttribute('data-doc');
+    });
+    var main = form.querySelector('input[name=document]');
+    var mainLabel = main && main.closest('.detail-text').querySelector('.detail-label');
+    if (mainLabel && !kas && UPLOAD[goal.value]) mainLabel.textContent = UPLOAD[goal.value] + ' – файл (PDF, Word, снимка) · или го довлечете тук';
+    document.getElementById('goal-role').textContent = kas ? 'Касация по чл. 280 ГПК · ВКС' : goal.options[goal.selectedIndex].text;
+    var extra = form.querySelector('input[name=extra]');
+    if (extra) { extra.setAttribute('data-max', kas ? '5' : '60'); extra.dispatchEvent(new Event('change')); }
+    if (btn) btn.disabled = kas && btn.hasAttribute('data-busy');   /* a document needs no free report slot */
+  }
+  goal.addEventListener('change', apply); apply();
 })();
 </script>
 {% endblock %}
