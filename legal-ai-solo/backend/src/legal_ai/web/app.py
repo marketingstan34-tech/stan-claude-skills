@@ -360,7 +360,9 @@ def create_app() -> FastAPI:
                 body = f.file.read(MAX_BYTES + 1)
                 try:
                     content, _, _ = read_upload(f.filename, body, ocr=False)
-                    files.add(f.filename, body, content)
+                    added = files.add(f.filename, body, content)
+                    if f is document:   # the field for the main document: it is the main one, whatever its heading
+                        files.set_main(added["id"])
                 except (UploadError, ValueError) as exc:
                     skipped.append(f"{os.path.basename(f.filename)[:80]} ({exc})")
             if skipped:
@@ -792,6 +794,16 @@ def create_app() -> FastAPI:
         from legal_ai.cassation import pleadings as PL
         pleading_or_404(pid)
         return await add_files(request, PL.docs(storage, pid), f"/pleadings/{pid}#docs")
+
+    @app.post("/pleadings/{pid}/docs/{item_id}/main")
+    def pleading_docs_main(request: Request, pid: str, item_id: str):
+        """The lawyer marks which file is the main document (the appeal we answer, the decision we appeal…)."""
+        from legal_ai.cassation import pleadings as PL
+        if not same_origin(request):
+            raise HTTPException(403, "Заявката не идва от тази страница.")
+        pleading_or_404(pid)
+        PL.docs(storage, pid).set_main(item_id)
+        return RedirectResponse(f"/pleadings/{pid}#docs", status_code=303)
 
     @app.post("/pleadings/{pid}/docs/{item_id}/delete")
     def pleading_docs_delete(request: Request, pid: str, item_id: str):

@@ -7,18 +7,18 @@
   <div class="dash-col-left no-print">
     <div class="card details-card" id="docs">
       <h2 class="details-title">1. Документи по делото</h2>
-      {% if spec.main %}{% set found = docs|selectattr('kind', 'equalto', spec.main)|list %}{% set unread = docs|rejectattr('kind')|list %}
+      {% if spec.main %}{% set marked = docs|selectattr('main')|list %}{% set found = marked or docs|selectattr('kind', 'equalto', spec.main)|list %}{% set unread = docs|rejectattr('kind')|list %}
         {% if found %}<p class="muted small">Основен документ: „{{ spec.main }}“ – {{ found[-1].filename }}.</p>
-        {% elif unread %}<p class="muted small">Нужен е документ „{{ spec.main }}“. Сканираните файлове се разпознават при писането – ако сред тях няма {{ spec.main }}, писането ще спре без разход.</p>
+        {% elif docs %}<div class="notice bad">Не виждам кой файл е „{{ spec.main }}“ (заглавието му не се разпознава{{ ' или е сканиран' if unread }}). Натиснете „основен“ до него в списъка долу – по него се пише.</div>
         {% else %}<div class="notice bad">Липсва „{{ spec.main }}“ – качете я/го тук, преди да натиснете „Напиши с AI“. По нея/него се пише отговорът.</div>{% endif %}
       {% endif %}
       {% if request.query_params.get('doc_error') %}<div class="notice bad">{{ request.query_params.get('doc_error') }}</div>{% endif %}
       {% if docs %}
       <table class="doc-table folder-table">
         {% for d in docs|sort(attribute='date') %}
-        <tr><td><b>{{ d.kind or 'сканиран – ще се разчете' }}</b>{% if d.date %} · {{ d.date.split('-')|reverse|join('.') }}{% endif %}<br>
+        <tr><td>{% if d.main %}<span class="status-chip good">основен</span> {% endif %}<b>{{ d.kind or 'сканиран – ще се разчете' }}</b>{% if d.date %} · {{ d.date.split('-')|reverse|join('.') }}{% endif %}<br>
             <span class="muted small">{{ d.filename }}</span></td>
-          <td class="doc-links"><form method="post" action="/pleadings/{{ item.id }}/docs/{{ d.id }}/delete" style="display:inline" onsubmit="return confirm('Да се махне ли {{ d.filename }}?')"><button type="submit" class="link-button">махни</button></form></td></tr>
+          <td class="doc-links">{% if spec.main and not d.main %}<form method="post" action="/pleadings/{{ item.id }}/docs/{{ d.id }}/main" style="display:inline"><button type="submit" class="link-button" title="Този файл е „{{ spec.main }}“ – по него се пише">основен</button></form> · {% endif %}<form method="post" action="/pleadings/{{ item.id }}/docs/{{ d.id }}/delete" style="display:inline" onsubmit="return confirm('Да се махне ли {{ d.filename }}?')"><button type="submit" class="link-button">махни</button></form></td></tr>
         {% endfor %}
       </table>{% endif %}
       <form method="post" action="/pleadings/{{ item.id }}/docs" enctype="multipart/form-data" class="docs-upload" data-drop data-drop-submit>

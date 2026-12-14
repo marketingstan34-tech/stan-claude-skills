@@ -251,7 +251,7 @@ def make_report(ai, kind: str, item: dict, docs_read: list[dict], conn, today: d
     spec = KINDS[kind]
     main, others = split_docs(kind, docs_read)
     if spec["main"] and main is None:
-        raise ValueError(f"Няма {spec['main']} в документите – качете я/го, за да се направи справката.")
+        raise ValueError(f"Не е намерен документ „{spec['main']}“. На страницата на документа натиснете „основен“ до файла с {spec['main']} (или я/го качете) и опитайте пак.")
     cfg = ai.config
     side = spec.get("side", "")
     parts = []
@@ -494,7 +494,10 @@ def split_docs(kind: str, docs_read: list[dict]) -> tuple[tuple[str, str] | None
     want = KINDS[kind]["main"]
     named = [(f"{x['kind']} – {x['filename']}", x["text"], x) for x in docs_read]
     main = None
-    if want:
+    marked = [n for n in named if n[2].get("main")]
+    if marked:   # chosen by the lawyer (the field it was uploaded in, or "основен" on the page)
+        main = marked[-1]
+    elif want:
         cands = [n for n in named if n[2]["kind"] == want]
         if cands:   # the latest of that kind
             main = sorted(cands, key=lambda n: n[2].get("date") or "")[-1]
@@ -507,7 +510,7 @@ def generate(ai, kind: str, item: dict, docs_read: list[dict], conn, style=None,
     spec = KINDS[kind]
     main, others = split_docs(kind, docs_read)
     if spec["main"] and main is None:
-        raise ValueError(f"Няма {spec['main']} в документите – качете я/го, за да се пише {spec['short'].lower()}.")
+        raise ValueError(f"Не е намерен документ „{spec['main']}“. На страницата на документа натиснете „основен“ до файла с {spec['main']} (или я/го качете) и опитайте пак.")
     cfg = ai.config
     topic = (item.get("notes", "") + "\n\n" + (main[1] if main else "\n".join(t for _, t in others)))[:40_000]
     issues: list[dict] = []

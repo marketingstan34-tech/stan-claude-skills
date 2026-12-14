@@ -411,6 +411,43 @@ def test_report_for_an_answer_to_an_appeal(client, monkeypatch):
         PL.make_report(ai3, "otgovor_vazzivna", PL.load(storage, pid2), [], conn=None)
     assert ai3.prompts == []
 
+def test_main_document_whatever_its_heading(client, monkeypatch):
+    """14.12.2026: an appeal uploaded five times "did not come out" – its heading was not recognised, so the
+    report and the draft stopped. The file of the main field is the main document; the page lets the lawyer
+    mark another one; spaced-out headings are recognised."""
+    import legal_ai.web.jobs as jobs
+    from legal_ai.cassation import pleadings as PL
+    from legal_ai.web.casedocs import classify
+    c, d = client
+    h = {"origin": "http://127.0.0.1"}
+    storage = d.parent.parent
+    assert classify("ДО ОКРЪЖЕН СЪД – ПЛОВДИВ\nВ Ъ З З И В Н А   Ж А Л Б А\nот Иван")[0] == "въззивна жалба"
+    assert classify("И С К О В А  М О Л Б А\nот Иван")[0] == "искова молба"
+    monkeypatch.setattr(jobs.JobRunner, "_run", lambda self, job: None)
+    odd = ("Уважаеми окръжни съдии, обжалваме изцяло постановеното решение, защото съдът е сгрешил. " * 8).encode()
+    other = ("РЕШЕНИЕ\nРайонен съд – Пловдив отхвърля иска. " + "Вземането е погасено. " * 30).encode()
+    r = c.post("/analyze", data={"goal": "otgovor_vazzivna"},
+               files=[("document", ("zhalba_bez_zaglavie.txt", odd, "text/plain")),
+                      ("extra", ("reshenie.txt", other, "text/plain"))], headers=h, follow_redirects=False)
+    pid = r.headers["location"].split("/")[2].split("#")[0]
+    items = PL.docs(storage, pid).items()
+    assert [x["filename"] for x in items if x.get("main")] == ["zhalba_bez_zaglavie.txt"]
+    main, others = PL.split_docs("otgovor_vazzivna", PL.docs(storage, pid).read_all())
+    assert main and "zhalba_bez_zaglavie.txt" in main[0] and len(others) == 1
+    page = c.get(f"/pleadings/{pid}").text
+    assert "основен</span>" in page and "Основен документ" in page
+    # another document of the same kind, no main mark: the page says so; "основен" fixes it
+    pid2 = PL.create(storage, "otgovor_vazzivna", {})
+    item = PL.docs(storage, pid2).add("bez_zaglavie.txt", odd, odd.decode())
+    page2 = c.get(f"/pleadings/{pid2}").text
+    assert "Не виждам кой файл е „въззивна жалба“" in page2 and f"/docs/{item['id']}/main" in page2
+    with pytest.raises(ValueError, match="натиснете „основен“"):
+        PL.make_report(type("A", (), {"config": None})(), "otgovor_vazzivna", PL.load(storage, pid2),
+                       PL.docs(storage, pid2).read_all(), conn=None)
+    assert c.post(f"/pleadings/{pid2}/docs/{item['id']}/main", headers={"origin": "http://evil.example"}).status_code == 403
+    assert c.post(f"/pleadings/{pid2}/docs/{item['id']}/main", headers=h, follow_redirects=False).status_code == 303
+    assert PL.split_docs("otgovor_vazzivna", PL.docs(storage, pid2).read_all())[0] is not None
+
 def test_context_documents_in_the_prompts():
     from legal_ai.cassation import prompts as P
     from legal_ai.cassation.appeal import appeal_prompt

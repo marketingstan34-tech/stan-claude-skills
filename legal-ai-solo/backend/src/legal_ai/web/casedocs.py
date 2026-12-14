@@ -23,6 +23,11 @@ MAX_ARCHIVE = 150
 ARCHIVE_CHARS = 20_000
 ZIP_MAX_TOTAL = 200 * 1024 * 1024
 
+def _spaced(*words: str) -> str:
+    """A heading in capitals, also with its letters spaced out („В Ъ З З И В Н А   Ж А Л Б А“)."""
+    return r"\s+".join(r"\s*".join(re.escape(ch) for ch in w) for w in words)
+
+
 # (kind, pattern at the top of the document, priority: lower goes first when the prompt is full)
 KINDS = [
     ("пълномощно", r"ПЪЛНОМОЩНО", 9),
@@ -34,9 +39,9 @@ KINDS = [
     ("наказателно постановление", r"НАКАЗАТЕЛНО\s+ПОСТАНОВЛЕНИЕ", 1),
     ("акт за установяване на административно нарушение",
      r"АКТ\s+ЗА\s+УСТАНОВЯВАНЕ\s+НА\s+АДМИНИСТРАТИВНО\s+НАРУШЕНИЕ|\bАУАН\b", 1),
-    ("касационна жалба", r"КАСАЦИОННА\s+ЖАЛБА", 2),
-    ("въззивна жалба", r"ВЪЗЗИВНА\s+ЖАЛБА", 1),
-    ("искова молба", r"ИСКОВА\s+МОЛБА", 1),
+    ("касационна жалба", _spaced("КАСАЦИОННА", "ЖАЛБА"), 2),
+    ("въззивна жалба", _spaced("ВЪЗЗИВНА", "ЖАЛБА"), 1),
+    ("искова молба", _spaced("ИСКОВА", "МОЛБА"), 1),
     ("писмена защита", r"ПИСМЕН[А-Я]*\s+(?:ЗАЩИТА|БЕЛЕЖКИ)", 2),
     ("протокол от заседание", r"П\s*Р\s*О\s*Т\s*О\s*К\s*О\s*Л", 2),
     ("експертиза", r"ЗАКЛЮЧЕНИЕ|ЕКСПЕРТИЗА", 3),
@@ -147,6 +152,15 @@ class FileList:
         self._save(keep)
         return True
 
+    def set_main(self, item_id: str) -> None:
+        """The lawyer's choice of the main document (e.g. the appeal we answer), whatever its heading says."""
+        items = self.items()
+        for x in items:
+            x["main"] = x.get("id") == item_id
+            if x["main"]:
+                x["included"] = True
+        self._save(items)
+
     def set_included(self, item_id: str, included: bool) -> None:
         items = self.items()
         for x in items:
@@ -170,7 +184,7 @@ class FileList:
             d = first_date(text, 1500)
             x.update(kind=kind, date=d.isoformat() if d else "", prio=prio)
             x.setdefault("included", kind not in EXCLUDED_KINDS)
-            if x["included"]:
+            if x["included"] or x.get("main"):
                 out.append({**x, "text": text})
         self._save(items)
         return sorted(out, key=lambda x: (x["prio"], x["date"] or "9999"))
